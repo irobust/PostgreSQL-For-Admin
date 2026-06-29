@@ -9,7 +9,6 @@ Update package repositories and install the latest PostgreSQL server along with 
 ```bash
 sudo apt update
 sudo apt install -y postgresql postgresql-contrib
-
 ```
 
 
@@ -66,19 +65,26 @@ Switch to the `postgres` system user and manage the server life cycle directly w
 sudo -i -u postgres
 
 # Check instance status
-pg_ctl status -D /var/lib/postgresql/16/main/
+pg_ctl status -D /var/lib/postgresql/18/main/
 
 # Stop the server safely but fast
-pg_ctl stop -D /var/lib/postgresql/16/main/ -m fast
+pg_ctl stop -D /var/lib/postgresql/18/main/ -m fast
 
 # Start the server
-pg_ctl start -D /var/lib/postgresql/16/main/
+pg_ctl start -D /var/lib/postgresql/18/main/
 
 # Reload configurations without disconnecting current users
-pg_ctl reload -D /var/lib/postgresql/16/main/
+pg_ctl reload -D /var/lib/postgresql/18/main/
 
 ```
 
+6. **Step 6:**. `pg_isready` (Connection Health Check)
+
+Checks whether the database instance is accepting requests without logging in. Ideal for automation and orchestration scripts.
+```bash
+pg_isready -h localhost -p 5432
+# Expected Output: localhost:5432 - accepting connections
+```
 
 ---
 
@@ -231,9 +237,7 @@ SELECT
     (ARRAY['INFO', 'WARNING', 'ERROR'])[floor(random() * 3) + 1],
     NOW() - (random() * interval '30 days')
 FROM generate_series(1, 1000000);
-
 ```
-
 
 2. **Step 2: Profile Performance via Sequential Scan:** Run SQL Query.
 Trace a query execution before optimizing.
@@ -241,7 +245,6 @@ Trace a query execution before optimizing.
 ```sql
 EXPLAIN ANALYZE 
 SELECT * FROM app_logs WHERE user_id = 5555;
-
 ```
 
 > 💡 **Instructor Note:** Direct students to spot `Seq Scan` (Table Scan) and note the `Execution time` (typically 40–80ms).
@@ -272,7 +275,7 @@ SELECT * FROM app_logs WHERE user_id = 5555;
 
 ## Part 5: Essential CLI Utilities & Maintenance
 
-**Objective:** Understand external administrative command-line tools for healthy database upkeep (`vacuumdb`, `reindexdb`, `pg_isready`).
+**Objective:** Understand external administrative command-line tools for healthy database upkeep (`vacuumdb`, `reindexdb`).
 
 These commands are run directly from your OS terminal to keep database health in peak shape:
 
@@ -282,27 +285,23 @@ These commands are run directly from your OS terminal to keep database health in
 Removes dead tuples left behind by deleted/updated rows to free up space.
 ```bash
 vacuumdb -U postgres -z -v company_db
-
 ```
-
+| Vavuumdb commands                  | Used for               |
+| ----------------------- | ---------------------- |
+| `vacuumdb -d dbname`    | Vacuum all tables in db   |
+| `vacuumdb -z -d dbname` | Vacuum + Analyze       |
+| `vacuumdb -f -d dbname` | Vacuum Full            |
+| `vacuumdb -t table`     | Vacuum only one table      |
+| `vacuumdb -j 4`         | Use 4 Workers          |
+| `vacuumdb -v`           | Vacuum with verbose message |
+| `vacuumdb --freeze`     | Freeze Transaction IDs |
+| `vacuumdb --all`        | Vacuum every databases |
 
 * ### **2. `reindexdb` (Rebuilding Bloated Indexes)**
-
 
 Reconstructs corrupted or heavily bloated indexes to optimize processing speeds.
 ```bash
 reindexdb -U postgres -d company_db
-
-```
-
-* ### **3. `pg_isready` (Connection Health Check)**
-
-
-Checks whether the database instance is accepting requests without logging in. Ideal for automation and orchestration scripts.
-```bash
-pg_isready -h localhost -p 5432
-# Expected Output: localhost:5432 - accepting connections
-
 ```
 
 ---
@@ -315,10 +314,8 @@ pg_isready -h localhost -p 5432
 Back up the entire `company_db` schema and data into a compressed file format.
 
 ```bash
-pg_dump -U postgres -F c -b -v -f "company_db_backup.dump" company_db
-
+pg_dump -U postgres -Fc -v -f "company_db_backup.dump" -d company_db
 ```
-
 
 2. **Step 2: Simulate Disaster Recovery Scenario:** Run in psql console.
 Accidentally wipe out the complete database.
@@ -335,7 +332,6 @@ Before restoring custom directory dumps, create an empty container base.
 
 ```sql
 CREATE DATABASE company_db;
-
 ```
 
 
@@ -344,11 +340,15 @@ Populate the database again using the extracted backup dump.
 
 ```bash
 pg_restore -U postgres -d company_db -v "company_db_backup.dump"
-
 ```
 
+5. **Step 5: Get information from dump file**
 
-5. **Step 5: Inspect Restored Integrity:** Run in psql console.
+```bash
+pg_restore -l company_db_backup.dump
+```
+
+6. **Step 6: Inspect Restored Integrity:** Run in psql console.
 Verify whether the tables and the massive log records were successfully recovered.
 
 ```sql
@@ -356,7 +356,6 @@ Verify whether the tables and the massive log records were successfully recovere
 \dt
 SELECT COUNT(*) FROM app_logs;
 -- Expected Output: 1,000,000 rows restored intact.
-
 ```
 Here is a comprehensive, step-by-step workshop script for **Point-in-Time Recovery (PITR)**. This lab demonstrates how a PostgreSQL Admin can restore a database to a specific millisecond before a critical human error occurred (e.g., an accidental `DROP TABLE` or `DELETE` without a `WHERE` clause).
 
@@ -384,7 +383,7 @@ sudo chown -R postgres:postgres /var/lib/postgresql/backups
 ---
 
 1. **Step 1: Enable Continuous WAL Archiving:** Edit postgresql.conf.
-Open your configuration file `/etc/postgresql/16/main/postgresql.conf` and update these parameters to activate log archiving.
+Open your configuration file `/etc/postgresql/18/main/postgresql.conf` and update these parameters to activate log archiving.
 
 ```ini
 wal_level = replica
@@ -401,7 +400,7 @@ Switch to the `postgres` user and establish a starting state using `pg_basebacku
 
 ```bash
 sudo -i -u postgres
-pg_basebackup -D /var/lib/postgresql/backups/base_backup -F p -P -v
+pg_basebackup -D /var/lib/postgresql/backups/base_backup -Fp -P -v
 
 ```
 
@@ -426,7 +425,6 @@ SELECT NOW();
 
 ```
 
-
 4. **Step 4: Simulate the Critical Disaster:** Run in psql console.
 A negligent administrator accidentally wipes out the database records shortly after the previous step.
 
@@ -439,12 +437,11 @@ SELECT COUNT(*) FROM customer_accounts; -- Result: 0
 
 ```
 
-
 5. **Step 5: Shut Down the Damaged Database Instance:** Run on OS Terminal.
 Stop the live PostgreSQL server immediately to prevent any further WAL writes or checkpoints from overwriting unallocated disk blocks.
 
 ```bash
-pg_ctl stop -D /var/lib/postgresql/16/main/ -m fast
+pg_ctl stop -D /var/lib/postgresql/18/main/ -m fast
 
 ```
 
@@ -454,13 +451,12 @@ Clear out the corrupted operational data directory and replace it with the clean
 
 ```bash
 # Wipe the active corrupted data folder
-rm -rf /var/lib/postgresql/16/main/*
+rm -rf /var/lib/postgresql/18/main/*
 
 # Copy the baseline backup files over
-cp -r /var/lib/postgresql/backups/base_backup/* /var/lib/postgresql/16/main/
+cp -r /var/lib/postgresql/backups/base_backup/* /var/lib/postgresql/18/main/
 
 ```
-
 
 7. **Step 7: Configure Recovery Targets:** Run on OS Terminal.
 Instruct PostgreSQL to target a recovery timeline instead of standard cluster initialization.
@@ -468,11 +464,11 @@ Instruct PostgreSQL to target a recovery timeline instead of standard cluster in
 Create a signal file to trigger recovery mode:
 
 ```bash
-touch /var/lib/postgresql/16/main/recovery.signal
+touch /var/lib/postgresql/18/main/recovery.signal
 
 ```
 
-Append these recovery settings to `/var/lib/postgresql/16/main/postgresql.conf` (or inside `restore.conf` depending on your specific engine deployment):
+Append these recovery settings to `/var/lib/postgresql/18/main/postgresql.conf` (or inside `restore.conf` depending on your specific engine deployment):
 
 ```ini
 restore_command = 'cp /var/lib/postgresql/archives/%f %p'
@@ -481,12 +477,11 @@ recovery_target_action = 'promote'
 
 ```
 
-
 8. **Step 8: Start Database and Verify Success:** Run on OS Terminal.
 Fire up the engine. PostgreSQL will scan the baseline backup, read the continuous WAL log streams up to the microsecond target time, and halt right before the `DELETE` transaction.
 
 ```bash
-pg_ctl start -D /var/lib/postgresql/16/main/
+pg_ctl start -D /var/lib/postgresql/18/main/
 
 ```
 
@@ -499,9 +494,43 @@ SELECT * FROM customer_accounts;
 
 ```
 
-
 ---
 
 ### 🎓 Instructor Insight Note
 
 > When guiding students through this lab, emphasize that PITR behaves similarly to a video playback scrub function. The `base_backup` provides the historical background image, while the files inside `/archives/` replay individual operations sequentially up until the precise frame designated by `recovery_target_time`.
+
+## Part 7: Using Log file to monitor PostgreSQL
+1. **Step 1:** Open postgres config file
+    ```bash
+    sudo -u postgres vim /etc/postgresql/18/main/postgresql.conf
+    ```
+
+2. **Step 2:** Enable Log
+    ```ini
+    log_destination = 'stderr'
+    logging_collector = on
+    log_directory = 'log'
+    log_filename = 'Sql-%Y-%m-%d_%H%M%S.log'
+    log_rotation_age = 1d
+    log_rotation_size = 10MB
+    log_truncation_on_rotation = on
+    log_minmessage = warning
+    log_min_duration_statement = 500
+    ```
+
+3. **Step 3:** Restart PostgreSQL
+    ```bash
+    sudo systemctl restart postgresql
+    ```
+
+4. **Step 4:** Validate Output
+    ```bash
+    sudo -i -u postgres ls -l /var/lib/postgresql/18/main/log
+    tail -f /var/lib/postgresql/18/main/log/Sql-*.log
+    psql -u fakeuser -d company_db
+    tail -f /var/lib/postgresql/18/main/log/Sql-*.log
+    SELECT pg_sleep(1)
+    tail -f /var/lib/postgresql/18/main/log/Sql-*.log
+    ```
+
