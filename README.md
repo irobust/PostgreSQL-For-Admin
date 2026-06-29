@@ -500,7 +500,7 @@ SELECT * FROM customer_accounts;
 
 > When guiding students through this lab, emphasize that PITR behaves similarly to a video playback scrub function. The `base_backup` provides the historical background image, while the files inside `/archives/` replay individual operations sequentially up until the precise frame designated by `recovery_target_time`.
 
-## Part 7: Using Log file to monitor PostgreSQL
+## Part 8: Using Log file to monitor PostgreSQL
 1. **Step 1:** Open postgres config file
     ```bash
     sudo -u postgres vim /etc/postgresql/18/main/postgresql.conf
