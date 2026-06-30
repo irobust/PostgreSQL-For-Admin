@@ -401,13 +401,19 @@ Open your configuration file `/etc/postgresql/18/main/postgresql.conf` and updat
 wal_level = replica
 archive_mode = on
 archive_command = 'test ! -f /var/lib/postgresql/archives/%f && cp %p /var/lib/postgresql/archives/%f'
-
+archive_timeout = 60
 ```
 
 *Note: Restart the PostgreSQL service via `pg_ctl` or systemd to apply these foundational changes.*
 
+2. **Step 2: Validate Archive mode**
+```
+sudo -i -u postgres psql
+postgres#= SHOW archive_command;
 
-2. **Step 2: Take a Baseline Physical Backup:** Run on OS Terminal.
+```
+
+3. **Step 3: Take a Baseline Physical Backup:** Run on OS Terminal.
 Switch to the `postgres` user and establish a starting state using `pg_basebackup`. This clones the entire running data cluster.
 
 ```bash
@@ -417,7 +423,7 @@ pg_basebackup -D /var/lib/postgresql/backups/base_backup -Fp -P -v
 ```
 
 
-3. **Step 3: Perform Normal Business Transactions:** Run in psql console.
+4. **Step 4: Perform Normal Business Transactions:** Run in psql console.
 Create a production dataset and take careful note of the real system clock time right after valid data entries.
 
 ```sql
@@ -437,7 +443,7 @@ SELECT NOW();
 
 ```
 
-4. **Step 4: Simulate the Critical Disaster:** Run in psql console.
+5. **Step 5: Simulate the Critical Disaster:** Run in psql console.
 A negligent administrator accidentally wipes out the database records shortly after the previous step.
 
 ```sql
@@ -449,7 +455,7 @@ SELECT COUNT(*) FROM customer_accounts; -- Result: 0
 
 ```
 
-5. **Step 5: Shut Down the Damaged Database Instance:** Run on OS Terminal.
+6. **Step 6: Shut Down the Damaged Database Instance:** Run on OS Terminal.
 Stop the live PostgreSQL server immediately to prevent any further WAL writes or checkpoints from overwriting unallocated disk blocks.
 
 ```bash
@@ -458,7 +464,7 @@ pg_ctl stop -D /var/lib/postgresql/18/main/ -m fast
 ```
 
 
-6. **Step 6: Replace Live Cluster Data with Base Backup:** Run on OS Terminal.
+7. **Step 7: Replace Live Cluster Data with Base Backup:** Run on OS Terminal.
 Clear out the corrupted operational data directory and replace it with the clean baseline backup taken in Step 2.
 
 ```bash
@@ -470,7 +476,7 @@ cp -r /var/lib/postgresql/backups/base_backup/* /var/lib/postgresql/18/main/
 
 ```
 
-7. **Step 7: Configure Recovery Targets:** Run on OS Terminal.
+8. **Step 8: Configure Recovery Targets:** Run on OS Terminal.
 Instruct PostgreSQL to target a recovery timeline instead of standard cluster initialization.
 
 Create a signal file to trigger recovery mode:
