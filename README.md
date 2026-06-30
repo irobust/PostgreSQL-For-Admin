@@ -370,7 +370,6 @@ Verify whether the tables and the massive log records were successfully recovere
 SELECT COUNT(*) FROM app_logs;
 -- Expected Output: 1,000,000 rows restored intact.
 ```
-Here is a comprehensive, step-by-step workshop script for **Point-in-Time Recovery (PITR)**. This lab demonstrates how a PostgreSQL Admin can restore a database to a specific millisecond before a critical human error occurred (e.g., an accidental `DROP TABLE` or `DELETE` without a `WHERE` clause).
 
 ---
 
