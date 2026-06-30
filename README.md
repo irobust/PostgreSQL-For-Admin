@@ -297,6 +297,19 @@ vacuumdb -U postgres -z -v company_db
 | `vacuumdb --freeze`     | Freeze Transaction IDs |
 | `vacuumdb --all`        | Vacuum every databases |
 
+```sql
+SELECT 
+    schemaname AS schema,
+    relname AS table_name,
+    n_live_tup AS live_tuples,
+    n_dead_tup AS dead_tuples,
+    ROUND((n_dead_tup::numeric / NULLIF(n_dead_tup + n_live_tup, 0)) * 100, 2) AS dead_tuple_ratio
+FROM 
+    pg_stat_user_tables
+ORDER BY 
+    n_dead_tup DESC;
+```
+
 * ### **2. `reindexdb` (Rebuilding Bloated Indexes)**
 
 Reconstructs corrupted or heavily bloated indexes to optimize processing speeds.
